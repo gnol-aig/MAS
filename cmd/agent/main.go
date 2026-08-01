@@ -53,16 +53,19 @@ func main() {
 					continue
 				}
 				activeProcesses[key] = processName
-				ppid, err := p.Ppid()
-				cwd, err := p.Cwd()
-				cmd, err := p.Cmdline()
+				ppid, errPpid := p.Ppid()
+				cwd, errCwd := p.Cwd()
+				cmd, errCmd := p.Cmdline()
+				if errPpid != nil || errCwd != nil || errCmd != nil {
+					fmt.Println("Warning: failed to get information of the process")
+				}
 				fmt.Printf("+ %d %d %s %s %s\n", pid, ppid, processName, cwd, cmd)
 			}
 		}
 
 		for key, name := range activeProcesses {
 			if !currentProcesses[key] {
-				fmt.Printf("- %s\n", name)
+				fmt.Printf("- %s %d\n", name, key.PID)
 				delete(activeProcesses, key)
 			}
 		}
