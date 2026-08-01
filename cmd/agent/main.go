@@ -1,5 +1,72 @@
 package main
 
-func main() {
+import (
+	"fmt"
+	"time"
 
+	"github.com/shirou/gopsutil/v4/process"
+)
+
+type ProcessKey struct {
+	PID        int32
+	CreateTime int64
+}
+
+func main() {
+	var activeProcesses = make(map[ProcessKey]string)
+
+	processes, _ := process.Processes()
+	for _, p := range processes {
+		createTime, err := p.CreateTime()
+		if err != nil {
+			continue
+		}
+
+		processName, err := p.Name()
+		if err != nil {
+			continue
+		}
+
+		pid := p.Pid
+
+		key := ProcessKey{PID: pid, CreateTime: createTime}
+		activeProcesses[key] = processName
+	}
+
+	for {
+		processes, _ := process.Processes()
+		var currentProcesses = make(map[ProcessKey]bool)
+
+		for _, p := range processes {
+			pid := p.Pid
+			createTime, err := p.CreateTime()
+			if err != nil {
+				continue
+			}
+
+			key := ProcessKey{PID: pid, CreateTime: createTime}
+			currentProcesses[key] = true
+
+			if _, ok := activeProcesses[key]; !ok {
+				processName, err := p.Name()
+				if err != nil {
+					continue
+				}
+				activeProcesses[key] = processName
+				ppid, err := p.Ppid()
+				cwd, err := p.Cwd()
+				cmd, err := p.Cmdline()
+				fmt.Printf("+ %d %d %s %s %s\n", pid, ppid, processName, cwd, cmd)
+			}
+		}
+
+		for key, name := range activeProcesses {
+			if !currentProcesses[key] {
+				fmt.Printf("- %s\n", name)
+				delete(activeProcesses, key)
+			}
+		}
+
+		time.Sleep(1 * time.Second)
+	}
 }
