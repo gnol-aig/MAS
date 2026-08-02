@@ -13,7 +13,7 @@ type ProcessKey struct {
 }
 
 func main() {
-	var activeProcesses = make(map[ProcessKey]string)
+	var activeProcesses = make(map[ProcessKey]ProcessEvent)
 
 	errProcess := get_current_processes(activeProcesses)
 	if errProcess != nil {
@@ -36,24 +36,36 @@ func main() {
 			currentProcesses[key] = true
 
 			if _, ok := activeProcesses[key]; !ok {
-				processName, err := p.Name()
-				if err != nil {
-					continue
-				}
-				activeProcesses[key] = processName
-				ppid, errPpid := p.Ppid()
+				createTime, errCreateTime := p.CreateTime()
+				processName, errName := p.Name()
 				cwd, errCwd := p.Cwd()
 				cmd, errCmd := p.Cmdline()
-				if errPpid != nil || errCwd != nil || errCmd != nil {
+				pid := p.Pid
+				ppid, errPpid := p.Ppid()
+
+				if errCreateTime != nil || errName != nil || errCmd != nil || errCwd != nil || errPpid != nil {
 					fmt.Println("Warning: failed to get information of the process")
+
 				}
+				processEvent := ProcessEvent{
+					Type:       EventProcessStart,
+					PID:        pid,
+					PPID:       ppid,
+					Name:       processName,
+					Cwd:        cwd,
+					Cmdline:    cmd,
+					CreateTime: createTime,
+					Timestamp:  time.Now(),
+				}
+				activeProcesses[key] = processEvent
+
 				fmt.Printf("+ %d %d %s %s %s\n", pid, ppid, processName, cwd, cmd)
 			}
 		}
 
-		for key, name := range activeProcesses {
+		for key, process := range activeProcesses {
 			if !currentProcesses[key] {
-				fmt.Printf("- %s %d\n", name, key.PID)
+				fmt.Printf("- %s %d\n", process.Name, key.PID)
 				delete(activeProcesses, key)
 			}
 		}
