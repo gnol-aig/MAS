@@ -15,22 +15,10 @@ type ProcessKey struct {
 func main() {
 	var activeProcesses = make(map[ProcessKey]string)
 
-	processes, _ := process.Processes()
-	for _, p := range processes {
-		createTime, err := p.CreateTime()
-		if err != nil {
-			continue
-		}
-
-		processName, err := p.Name()
-		if err != nil {
-			continue
-		}
-
-		pid := p.Pid
-
-		key := ProcessKey{PID: pid, CreateTime: createTime}
-		activeProcesses[key] = processName
+	errProcess := get_current_processes(activeProcesses)
+	if errProcess != nil {
+		fmt.Println("Error: Failed to get list of the processes")
+		return
 	}
 
 	for {
